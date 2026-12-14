@@ -1,3 +1,53 @@
+# Лабораторная работа № 8. Модульное тестирование Spring-приложений
+
+## Цель работы
+Освоить базовые приёмы модульного тестирования сервисного слоя Spring Boot-приложения с использованием JUnit 5 и Mockito.
+
+## Архитектура проекта
+
+- **Стек:** Java 25, Spring Boot 3, Spring Web, Jakarta Validation, Maven.
+- **Тестовый фреймворк:** JUnit 5, Mockito (`spring-boot-starter-test`).
+
+- **Основные слои тестируемого приложения:**
+    - **Service (`EnrolleeService`)** – слой бизнес-логики, отвечающий за поиск, валидацию входных данных, преобразование сущностей в DTO и обратно, управление жизненным циклом абитуриентов.
+    - **Repository (`EnrolleeRepository`)** – слой доступа к данным, заменяемый в тестах mock-объектом. Используемые методы: `findById(Long id)`, `findByAddressCity(String city)`, `save(Enrollee enrollee)`, `deleteById(Long id)`.
+    - **Model & DTO (`Enrollee`, `Address`, `EnrolleeDTO`)** – классы предметной области и объекты передачи данных.
+
+- **Ключевые аннотации:**
+    - `@Service` – регистрирует `EnrolleeService` как компонент сервисного слоя в контексте Spring.
+    - `@ExtendWith(MockitoExtension.class)` – подключает расширение Mockito к JUnit 5 для инициализации заглушек без запуска полного контекста Spring.
+    - `@Mock` – создаёт заглушку для `EnrolleeRepository`.
+    - `@InjectMocks` – создаёт экземпляр тестируемого `EnrolleeService` и внедряет в его конструктор mock-зависимость.
+    - `@BeforeEach` – выполняет метод `setUp()` перед каждым тестом для подготовки тестовых объектов `Enrollee`, `Address` и `EnrolleeDTO`.
+    - `@Test` – отмечает метод как модульный тест.
+    - `@DisplayName` – задаёт описание тестового сценария в отчёте о запуске.
+
+- **Описание моделей данных и DTO в Spring:**
+    - `Enrollee` – основная модель абитуриента (содержит `id`, ФИО, пол, национальность, дату рождения `birthDate`, проходной балл `passingScore`, вложенный объект адреса `Address` и список экзаменационных баллов `ExamScore`).
+    - `Address` – модель адреса проживания абитуриента (`id`, почтовый индекс `zipCode`, страна, город, улица, дом, квартира).
+    - `EnrolleeDTO` – объект передачи данных, объединяющий поля `Enrollee` и `Address` с аннотациями валидации (`@NotBlank`, `@NotNull`) и конструктором преобразования из сущности `Enrollee`.
+
+- **Описание тестируемых методов:**
+    - `getEnrolleeById(Long id)` – возвращает `EnrolleeDTO` найденного абитуриента или выбрасывает `ResponseStatusException` (`404 NOT_FOUND`), если запись отсутствует.
+    - `getEnrolleesByCity(String city)` – проверяет корректность строки города и возвращает список `List<EnrolleeDTO>` абитуриентов из указанного города, либо выбрасывает `IllegalArgumentException` при пустом значении.
+    - `createEnrollee(EnrolleeDTO dto)` – проверяет диапазон проходного балла (от 0 до 400), формирует сущности `Enrollee` и `Address`, сохраняет их через репозиторий и возвращает сохранённый `EnrolleeDTO`.
+    - `deleteEnrollee(Long id)` – проверяет наличие абитуриента по id и вызывает удаление из репозитория, либо выбрасывает `ResponseStatusException` (`404 NOT_FOUND`).
+
+- **Описание тестируемых сценариев (организованы по схеме Arrange – Act – Assert):**
+    1. **Проверка возвращаемых значений:**
+        - `getEnrolleeById_shouldReturnEnrolleeDTO` *(позитивный)* – заглушка репозитория возвращает `Optional.of(enrollee)`, проверяется совпадение всех полей возвращённого `EnrolleeDTO` через `assertAll`.
+        - `getEnrolleeById_shouldThrowWhenNotFound` *(негативный)* – заглушка возвращает `Optional.empty()`, проверяется выброс `ResponseStatusException` и наличие запрошенного id в тексте сообщения.
+        - `getEnrolleesByCity_shouldReturnList` *(позитивный)* – заглушка возвращает список из одного абитуриента, проверяются размер списка и корректность преобразования полей.
+        - `getEnrolleesByCity_shouldThrowWhenCityIsEmpty` *(негативный)* – передаётся пустая строка из пробелов, проверяется выброс `IllegalArgumentException` и отсутствие обращений к репозиторию (`verifyNoInteractions`).
+    2. **Проверка поведения и корректности переданных данных:**
+        - `createEnrollee_shouldSaveWithCorrectData` *(позитивный)* – проверяется однократный вызов `repository.save()` и соответствие всех полей переданной сущности (`argThat`) исходным данным из `EnrolleeDTO`.
+        - `createEnrollee_shouldNotSaveWhenScoreInvalid` *(негативный)* – передаётся некорректный балл (`450`), проверяется выброс `IllegalArgumentException` и отсутствие вызова `save()`.
+        - `deleteEnrollee_shouldCallDeleteById` *(позитивный)* – при наличии записи проверяется однократный вызов `repository.deleteById()` с нужным идентификатором.
+        - `deleteEnrollee_shouldNotDeleteWhenNotFound` *(негативный)* – при отсутствии записи проверяется выброс `ResponseStatusException` и отмена вызова `deleteById()`.
+
+## Скриншот результатов тестирования
+![img_13.png](img_13.png)
+
 # Лабораторная работа №5. Работа с реляционными БД через JdbcTemplate
 
 ## Цель работы
